@@ -4,8 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "sass": "sass --watch scss/:dist/css/ --style=expanded",
-    "build:css": "sass scss/:dist/css/ --style=expanded"
+    "sass": "sass --watch scss/:dist/css/ --style=expanded --no-source-map",
+    "build:css": "sass scss/:dist/css/ --style=expanded --no-source-map"
   },
   "keywords": [],
   "author": "",
