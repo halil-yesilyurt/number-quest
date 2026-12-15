@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "sass": "sass --watch scss/ --style=expanded",
+    "sass": "sass --watch scss/:dist/css/ --style=expanded",
     "build:css": "sass scss/:dist/css/ --style=expanded"
   },
   "keywords": [],
@@ -12,8 +12,5 @@
   "license": "ISC",
   "dependencies": {
     "sass": "^1.109.0"
-  },
-  "overrides": {
-    "tar": "8.0.5"
   }
 }
