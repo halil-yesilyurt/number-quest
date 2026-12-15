@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
- "scripts": {
-    "sass": "node-sass -w scss/ -o dist/css/ --recursive"
+  "scripts": {
+    "sass": "sass --watch scss/ --style=expanded",
+    "build:css": "sass scss/:dist/css/ --style=expanded"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "node-sass": "^9.0.0",
-    "sass": "^1.77.6"
+    "sass": "^1.109.0"
   },
   "overrides": {
     "tar": "8.0.5"
