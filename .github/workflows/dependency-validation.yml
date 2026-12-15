@@ -1,0 +1,90 @@
+name: Dependency validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Validate change whitespace
+        run: git diff --check origin/main...HEAD
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm run build:css
+      - run: git diff --exit-code -- dist/css/main.css
+      - name: Reject tracked dependency installations
+        shell: bash
+        run: test -z "$(git ls-files -- 'node_modules/**' '**/node_modules/**')"
+      - name: Desktop and mobile browser smoke tests
+        shell: bash
+        env:
+          SMOKE_URL: http://127.0.0.1:4173/
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-smoke" --no-save --package-lock=false --ignore-scripts playwright@1.66.0
+          "$RUNNER_TEMP/browser-smoke/node_modules/.bin/playwright" install --with-deps chromium
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser-smoke/node_modules/playwright"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/smoke-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$SMOKE_URL" > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$SMOKE_URL" > /dev/null
+          node <<'SMOKE'
+          const assert = require('node:assert/strict');
+          const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const url = process.env.SMOKE_URL;
+              for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+                const page = await browser.newPage({ viewport });
+                const errors = [];
+                page.on('pageerror', error => errors.push(error.message));
+                await page.addInitScript(() => { Math.random = () => 0.5; });
+                await page.goto(url);
+                await page.locator('h1').waitFor();
+                assert.equal(await page.locator('.score').textContent(), '30');
+                assert.equal(await page.locator('.number').textContent(), '?');
+                assert.equal(await page.evaluate(() => [...document.styleSheets].some(s => s.href?.endsWith('/css/main.css') && s.cssRules.length > 0)), true);
+                const guess = page.locator('.guess');
+                const check = page.locator('.btn-check');
+                await check.click();
+                assert.equal(await page.locator('.message').textContent(), 'Please enter a number!');
+                for (const [value, message] of [['1', 'Too low'], ['30', 'Too high'], ['16', 'Number is correct!']]) {
+                  await guess.fill(value);
+                  await check.click();
+                  assert.equal(await page.locator('.message').textContent(), message);
+                }
+                assert.equal(await page.locator('.highscore').textContent(), '28');
+                assert.equal(await check.isDisabled(), true);
+                await page.locator('.btn-again').click();
+                assert.equal(await page.locator('.score').textContent(), '30');
+                assert.equal(await page.locator('.number').textContent(), '?');
+                assert.equal(await check.isEnabled(), true);
+                assert.deepEqual(errors, []);
+                console.log('Browser smoke passed:', viewport.width, viewport.height);
+                await page.close();
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          SMOKE

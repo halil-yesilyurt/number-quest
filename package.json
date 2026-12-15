@@ -3,17 +3,14 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
- "scripts": {
-    "sass": "node-sass -w scss/ -o dist/css/ --recursive"
+  "scripts": {
+    "sass": "sass --watch scss/:dist/css/ --style=expanded --no-source-map",
+    "build:css": "sass scss/:dist/css/ --style=expanded --no-source-map"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "node-sass": "^9.0.0",
-    "sass": "^1.77.6"
-  },
-  "overrides": {
-    "tar": "8.0.5"
+    "sass": "^1.109.0"
   }
 }
